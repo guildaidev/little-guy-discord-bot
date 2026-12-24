@@ -4,6 +4,8 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from cogs.permissions import require_staff
+
 
 # Emoji connected to each username-color role.
 COLOR_ROLES = {
@@ -41,6 +43,9 @@ class Roles(
         description="Posts the username-color role panel."
     )
     async def panel(self, interaction: discord.Interaction):
+        if not await require_staff(interaction):
+            return
+
         embed = discord.Embed(
             title="Choose Your Username Color",
             description=(
@@ -68,6 +73,9 @@ class Roles(
         description="Posts the server verification panel."
     )
     async def verify(self, interaction: discord.Interaction):
+        if not await require_staff(interaction):
+            return
+
         embed = discord.Embed(
             title="Server Verification",
             description=(

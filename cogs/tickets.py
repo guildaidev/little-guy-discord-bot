@@ -6,6 +6,26 @@ import discord
 from discord import app_commands
 from discord.ext import commands
 
+from cogs.permissions import is_staff, require_staff
+
+
+def is_ticket_channel(channel) -> bool:
+    """Return whether a channel was created by the Open Ticket button.
+
+    Tickets live in the ticket category and store their opener's ID as the
+    topic. The category alone isn't enough, since it may hold other channels.
+    """
+    category_id = os.getenv("TICKET_CATEGORY_ID", "")
+
+    return (
+        isinstance(channel, discord.TextChannel)
+        and category_id.isdigit()
+        and channel.category_id == int(category_id)
+        and str(channel.id) != os.getenv("TICKET_LOG_CHANNEL_ID")
+        and (channel.topic or "").isdigit()
+    )
+
+
 # Button for opening a ticket in the ticket panel
 class TicketButton(discord.ui.View):
     def __init__(self):
@@ -80,6 +100,9 @@ class Tickets(
         description="Posts the ticket panel."
     )
     async def panel(self, interaction: discord.Interaction):
+        if not await require_staff(interaction):
+            return
+
         embed = discord.Embed(
             title="Help Desk",
             description="Click the button below to open a ticket.",
@@ -102,6 +125,25 @@ class Tickets(
         summary: str
     ):
         channel = interaction.channel
+
+        # This command deletes the channel, so check these before anything else.
+        if not is_ticket_channel(channel):
+            await interaction.response.send_message(
+                "This command can only be used in a ticket channel.",
+                ephemeral=True
+            )
+            return
+
+        if not (
+            is_staff(interaction.user)
+            or channel.topic == str(interaction.user.id)
+        ):
+            await interaction.response.send_message(
+                "Only staff or the member who opened this ticket can close it.",
+                ephemeral=True
+            )
+            return
+
         log_channel = interaction.guild.get_channel(
             int(os.getenv("TICKET_LOG_CHANNEL_ID"))
         )
